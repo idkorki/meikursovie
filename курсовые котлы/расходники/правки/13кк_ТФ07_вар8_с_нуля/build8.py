@@ -40,9 +40,9 @@ def setc(cell,text):
 for t in D.tables:
     h=[c.text for c in t.rows[0].cells]
     if h[0]=='CH4':
-        for c,v in zip(t.rows[1].cells,['84,50','3,80','1,90','0,90','0,30','–','0,80','7,80']): setc(c,v)
+        for c,v in zip(t.rows[1].cells,['90,29','2,80','1,10','0,75','0,34','0,20','0,32','4,20']): setc(c,v)
     elif h[0].startswith('Qрн'):
-        for c,v in zip(t.rows[-1].cells,['35,80','9,52','1,04','7,60','2,10','10,74','32 370','39 820']): setc(c,v)
+        for c,v in zip(t.rows[-1].cells,['37,01','9,78','1,05','7,77','2,16','10,98','33 257','40 738']): setc(c,v)
     elif h[0]=='Величина' and len(h)==5:   # 2.2
         sh=R['sh']; kp=R['kp']
         vals={'Поверхность':[f(1861.9,1),f(1041.4,1),f(kp['Fp'],1)],'Тепловосприятие':[f(R['Ql'],1),f(R['Qlsh']+R['Qsb2'],1),f(R['Qk'],1)],

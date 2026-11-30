@@ -10,6 +10,9 @@ def T(R,G):
     comp=G['comp']; names=[(2,'CH4'),(3.5,'C2'),(5,'C3'),(6.5,'C4'),(8,'C5'),(9.5,'C6')]
     terms='+'.join(('%s\\cdot %s'%(('%g'%c).replace('.','{,}'),n(v,1 if G.get('dec1') else 2))) for (c,_),v in zip(names,comp[:6]) if v>0)
     E[3]=r'=0{,}0476(%s)=%s\ \mathrm{м}^3/\mathrm{м}^3'%(terms,n(G['V0'],2))
+    if len(comp)>5 and comp[5]>0:   # длинный состав (Нормы 1998, 2 знака): подставляем произведения, иначе (1.1) не влезает
+        prods='+'.join(n(c*v,2) for (c,_),v in zip(names,comp[:6]) if v>0)
+        E[3]=r'=0{,}0476(%s)=%s\ \mathrm{м}^3/\mathrm{м}^3'%(prods,n(G['V0'],2))
     E[25]=r'=(%s+(1{,}31-1)\cdot %s)(1+%s)=%s'%(n(G['Hg'],0),n(G['Hv'],0),n(R['r'],2),n(R['H0ux'],1))+KJ
     E[26]=r'H_{\mathrm{ух}}=\dfrac{H_0^{\mathrm{ух}}\vartheta_{\mathrm{ух}}}{2695-0{,}3\,\vartheta_{\mathrm{ух}}}=\dfrac{%s\cdot %d}{2695-0{,}3\cdot %d}=%s'%(n(R['H0ux'],1),R['thux'],R['thux'],n(R['Hux'],2))+KJ
     E[27]=r'H_{\mathrm{х.в}}=\alpha_{\mathrm{ух}}\dfrac{H_{\mathrm{в}}^0\,t_{\mathrm{х.в}}}{2610-0{,}25\,t_{\mathrm{х.в}}}=1{,}31\dfrac{%s\cdot %d}{2610-0{,}25\cdot %d}=%s'%(n(G['Hv'],0),R['txv'],R['txv'],n(R['Hxv'],2))+KJ
