@@ -6,7 +6,8 @@ out/Эскиз_А1_с_размерами.pdf     — те же разрезы н
 out/Эскиз_А1_элементы.pdf        — отдельные элементы с размерами: валы, крышки, маслоотражатель, втулка,
                                    подшипники, колесо, проушина, фундаментный болт, сливная пробка, манжеты
 Все размеры передачи, валов, подшипников и крышек берутся из calc.py (G, R); размеры корпуса — по Дунаеву
-(δ = 8, зазор до колеса a = 10, фундаментные болты dф ≈ 0,036aw + 12 → М16, стяжные М12, винты крышек М10).
+(δ = 8, зазор до колеса a = 10, фундаментные болты dф ≈ 0,036aw + 12 → М16, стяжные М12); крышки — по п. 8.2
+(D = 90: δ = 6, винты М8 × 4, Dф = 124, окружность винтов 106).
 """
 import os
 from math import sqrt, sin, cos, radians, degrees, atan2, asin
@@ -29,9 +30,11 @@ B1 = G['b1']
 BF, BS = G['brg_fast'], G['brg_slow']
 SF, SS = G['seal_fast'], G['seal_slow']
 N_, H_, DL = R['n_'], 10, R['delta_']       # зазор до манжеты, ширина манжеты, толщина фланца крышки
-FLANGE_R = 67                               # наружный радиус фланца крышки подшипника
-SCREW_R = 56                                # радиус расположения винтов М10 крышки
-SCREW_L = 20                                # глубина резьбы под винт в корпусе
+CAP = G['cap']
+FLANGE_R = CAP['Df'] / 2                    # 62 — наружный радиус фланца крышки (Dф = 124)
+SCREW_R = CAP['D0'] / 2                     # 53 — радиус винтов М8 крышки
+SCREW_L = 16                                # глубина резьбы под винт в корпусе
+SHIM = G['s_pr']                            # прокладки под крышками вала колеса
 GAP = G['a']                                # зазор колесо – стенка, 10 мм
 WALL = 8                                    # толщина стенки корпуса δ
 RIN = RAM + GAP                             # внутренний контур корпуса вокруг колеса
@@ -238,50 +241,50 @@ def ball_bearing(v, xi, mx, b, apex):
     return degrees(atan2(xm - apex, rm))
 
 
-def screw(v, xh, mx, y):
-    """Винт М10 крепления крышки (головка снаружи, резьба в бобышке корпуса)."""
-    b = G['bolt']
-    x_fl = xh + DL
-    v.rect(x_fl, y - 9, x_fl + 2.5, y + 9, 'main', mx)                     # пружинная шайба
-    v.rect(x_fl + 2.5, y - b['S1'] / 2, x_fl + 2.5 + b['k1'], y + b['S1'] / 2, 'main', mx)
-    v.line((x_fl + 2.5, y - 3.5), (x_fl + 2.5 + b['k1'], y - 3.5), 'thin', mx)
-    v.line((x_fl + 2.5, y + 3.5), (x_fl + 2.5 + b['k1'], y + 3.5), 'thin', mx)
-    v.line((xh - SCREW_L, y - 5), (x_fl, y - 5), 'main', mx)
-    v.line((xh - SCREW_L, y + 5), (x_fl, y + 5), 'main', mx)
-    v.line((xh - SCREW_L, y - 5), (xh - SCREW_L, y + 5), 'main', mx)
-    v.line((xh - SCREW_L + 1, y - 4.2), (xh - 2, y - 4.2), 'thin', mx)
-    v.line((xh - SCREW_L + 1, y + 4.2), (xh - 2, y + 4.2), 'thin', mx)
-    v.line((xh - SCREW_L - 3, y), (x_fl + 12, y), 'axis', mx)
-
-
 def screw_holes(xh):
-    """Зоны винтов М10 в корпусе и во фланце крышки (не штрихуются), обе стороны вала."""
-    out = []
-    for y in (SCREW_R, -SCREW_R):
-        out.append((xh - SCREW_L, y - 5, xh, y + 5))
-    return out
+    """Зоны винтов М8 крышки в корпусе (не штрихуются), обе стороны вала."""
+    return [(xh - SCREW_L, y - 4, xh, y + 4) for y in (SCREW_R, -SCREW_R)]
 
 
-def cap_through(v, xb, xh, mx, seal, r_hole):
+def cap_shims(v, xh, sh, mx):
+    if sh <= 0:
+        return
+    for my in (1, -1):
+        v.hatch([[(xh, BF['D'] / 2 - 0.5), (xh + sh, BF['D'] / 2 - 0.5), (xh + sh, FLANGE_R), (xh, FLANGE_R)]], 45,
+                0.35, mx, my, ex_rects=[(xh, SCREW_R - 4.5, xh + sh, SCREW_R + 4.5)])
+
+
+def cap_through(v, xb, xh, mx, seal, r_hole, sh=0.0, screws=True):
+    """Привертная сквозная крышка (Дунаев, рис. 8.2, в): δ = 6, поясок с канавкой 5×0,5 перед фланцем,
+    фланец δ₂ = 6, Dф = 124, 4 винта М8; sh — прокладки под фланцем."""
     rs = seal['D'] / 2
-    pts = [(xb, 39), (xb, BF['D'] / 2), (xh, BF['D'] / 2), (xh, FLANGE_R), (xh + DL, FLANGE_R), (xh + DL, r_hole),
-           (xh, r_hole), (xh, rs), (xb + N_, rs), (xb + N_, 39)]
-    for my in (1, -1):
-        v.hatch([pts], 135, 2.5, mx, my, ex_rects=[(xh, SCREW_R - 5, xh + DL, SCREW_R + 5)])
-        v.hatch([[(xb + N_, seal['d'] / 2), (xh, seal['d'] / 2), (xh, rs), (xb + N_, rs)]], 45, 1.2, mx, my)
-        v.s.hatch_rings([v.L([(xb + N_, seal['d'] / 2), (xh, seal['d'] / 2), (xh, rs), (xb + N_, rs)], mx, my)],
-                        1.2, 135, outline=False)                    # манжета (резина) — сетка
-        screw(v, xh, mx, my * SCREW_R)
-
-
-def cap_blind(v, xb, xh, mx):
     D2 = BF['D'] / 2
-    pts = [(xb, 39), (xb, D2), (xh, D2), (xh, FLANGE_R), (xh + DL, FLANGE_R), (xh + DL, -FLANGE_R), (xh, -FLANGE_R),
-           (xh, -D2), (xb, -D2), (xb, -39), (xh - 4, -39), (xh - 4, 39)]
-    v.hatch([pts], 135, 2.5, mx, 1, ex_rects=[(xh, SCREW_R - 5, xh + DL, SCREW_R + 5),
-                                               (xh, -SCREW_R - 5, xh + DL, -SCREW_R + 5)])
+    xf = xh + sh
+    pts = [(xb, 39), (xb, D2), (xf - 5, D2), (xf - 5, D2 - 0.5), (xf, D2 - 0.5), (xf, FLANGE_R), (xf + DL, FLANGE_R),
+           (xf + DL, r_hole), (xf, r_hole), (xf, rs), (xb + N_, rs), (xb + N_, 39)]
+    sl = [(xb + N_, seal['d'] / 2), (xb + N_ + H_, seal['d'] / 2), (xb + N_ + H_, rs), (xb + N_, rs)]
+    cap_shims(v, xh, sh, mx)
     for my in (1, -1):
-        screw(v, xh, mx, my * SCREW_R)
+        v.hatch([pts], 135, 2.5, mx, my, ex_rects=[(xf, SCREW_R - 4.5, xf + DL, SCREW_R + 4.5)])
+        v.hatch([sl], 45, 1.2, mx, my)
+        v.s.hatch_rings([v.L(sl, mx, my)], 1.2, 135, outline=False)                    # манжета (резина) — сетка
+        if screws:
+            screw8(v, xh, xf + DL, mx, my * SCREW_R)
+
+
+def cap_blind(v, xb, xh, mx, sh=0.0, screws=True):
+    """Привертная глухая крышка (рис. 8.2, а): δ = 6, торцевая стенка δ₁ = 7, фланец 6, 4 винта М8."""
+    D2 = BF['D'] / 2
+    xf = xh + sh
+    pts = [(xb, 39), (xb, D2), (xf - 5, D2), (xf - 5, D2 - 0.5), (xf, D2 - 0.5), (xf, FLANGE_R), (xf + DL, FLANGE_R),
+           (xf + DL, -FLANGE_R), (xf, -FLANGE_R), (xf, -D2 + 0.5), (xf - 5, -D2 + 0.5), (xf - 5, -D2), (xb, -D2),
+           (xb, -39), (xf + DL - CAP['delta1'], -39), (xf + DL - CAP['delta1'], 39)]
+    cap_shims(v, xh, sh, mx)
+    v.hatch([pts], 135, 2.5, mx, 1, ex_rects=[(xf, SCREW_R - 4.5, xf + DL, SCREW_R + 4.5),
+                                               (xf, -SCREW_R - 4.5, xf + DL, -SCREW_R + 4.5)])
+    if screws:
+        for my in (1, -1):
+            screw8(v, xh, xf + DL, mx, my * SCREW_R)
 
 
 def stakan_pts():
@@ -625,8 +628,8 @@ def build_dims_fast(v, alpha_f, c_r, xw):
     v.vdim(-RA1, RA1, 0, f'⌀{fmt(G["da1"])}', size=3)
     v.hdim(XO_F, XH_F, 72, f'{N_ + H_}', 45, None, size=3)
     v.hdim(XH_F, XH_F + DL, 80, f'{DL}', FLANGE_R, FLANGE_R, size=3)
-    v.vdim(-FLANGE_R, FLANGE_R, XH_F + DL + 12, f'⌀{2 * FLANGE_R}', XH_F + DL, XH_F + DL, left=False, size=3)
-    v.vdim(-SCREW_R, SCREW_R, XH_F + DL + 22, f'⌀{2 * SCREW_R} (винты М10)', None, None, left=False, size=3)
+    v.vdim(-FLANGE_R, FLANGE_R, XH_F + DL + 12, f'⌀{fmt(2 * FLANGE_R)}', XH_F + DL, XH_F + DL, left=False, size=3)
+    v.vdim(-SCREW_R, SCREW_R, XH_F + DL + 22, f'⌀{fmt(2 * SCREW_R)} (винты М8)', None, None, left=False, size=3)
     v.angdim((-APEX_A2, 0), 24, 90, 90 + alpha_f, f'{alpha_f:.0f}°', 3)
     v.leader((-uA, 0), (-215, 40), f'реакция A: середина комплекта, {fmt(uA)} от середины червяка', 3)
     v.leader((uB, 0), (150, 73), f'реакция B: середина 308, {fmt(uB)} от середины червяка', 3)
@@ -638,7 +641,7 @@ def build_dims_fast(v, alpha_f, c_r, xw):
     v.leader((-(CAPA['seal0'] + 5), 25), (-215, 110), f'манжета {SF["d"]}×{SF["D"]}×{SF["h"]}', 3)
     v.leader((-(uA_n0 + 7), 25), (-230, 80), f'гайка {NUT["name"]} + шайба стопорная', 3)
     v.leader((-(uC + DLA + 5), RSC8 + 4), (-230, 125), 'винт М8 (4 шт.) через крышку и стакан', 3)
-    v.leader((XH_F + DL + 5, SCREW_R + 4), (150, 125), 'винт М10 с пружинной шайбой', 3)
+    v.leader((XH_F + DL + 5, SCREW_R + 4), (150, 125), 'винт М8 с пружинной шайбой (4 шт.)', 3)
     v.leader((BOLT_X, AW + FL_T + 4), (BOLT_X + 25, AW + 60), 'болт М12 + гайка + шайба', 3)
     v.leader((c_r[0], c_r[1] + 8), (c_r[0] + 25, c_r[1] + 30), 'проушина, отв. ⌀16', 3)
     v.leader((FBOLT_X1, Y_BOT - 20), (FOOT_X + 10, Y_BOT - 45), 'фундаментный болт М16', 3)
@@ -719,8 +722,8 @@ def view_slow(s, ox, oy, mode):
         alpha_s = ball_bearing(v, XI_S, mx, BS, APEX_S)
     for my in (1, -1):
         v.hatch([[(-XI_S, rb), (-LH / 2, rb), (-LH / 2, rb + 4.5), (-XI_S, rb + 4.5)]], 45, 1.2, 1, my)
-    cap_through(v, XO_S, XH_S, -1, SS, TD[1] / 2 + 1)
-    cap_blind(v, XO_S, XH_S, 1)
+    cap_through(v, XO_S, XH_S, -1, SS, TD[1] / 2 + 1, SHIM)
+    cap_blind(v, XO_S, XH_S, 1, SHIM)
     # уровень масла
     xo = sqrt(RA1 ** 2 - (OIL_Y) ** 2)
     oil_level(v, [(-XI_S, -xo), (xo, XI_S)], yw + OIL_Y, -32, True)
@@ -791,6 +794,12 @@ def build_dims_slow(v, xs, alpha_s, y_plug):
     v.leader((-40, rb + 3), (-120, 95), 'втулка 10 мм (⌀50/⌀59)', 3)
     v.leader((55, 41), (90, 115), f'подшипник {BS["name"]}', 3)
     v.leader((-XH_S - 3, 25), (-150, 115), f'манжета {SS["d"]}×{SS["D"]}×{SS["h"]}', 3)
+    v.leader((XH_S + SHIM / 2, 58), (95, 100), f'прокладки {fmt(SHIM)} — регулировка зазора 36210', 3)
+    v.leader((-XH_S - SHIM / 2, 58), (-150, 100), f'прокладки {fmt(SHIM)}', 3)
+    v.vdim(-FLANGE_R, FLANGE_R, XH_S + SHIM + DL + 14, f'⌀{fmt(2 * FLANGE_R)}', XH_S + SHIM + DL, XH_S + SHIM + DL,
+           left=False, size=3)
+    v.vdim(-SCREW_R, SCREW_R, XH_S + SHIM + DL + 24, f'⌀{fmt(2 * SCREW_R)} (4 винта М8)', None, None, left=False,
+           size=3)
     v.leader((0, rb + 2), (-90, 135), f'шпонка {G["key"]["b"]}×{G["key"]["h"]}×{G["l_key"]}', 3)
     v.leader((SIDE2 + 8, y_plug + 9), (80, y_plug + 40), 'пробка сливная М16×1,5', 3)
     v.leader((0, yw - RA1 + 3), (-100, yw - 60), 'червяк в сечении', 3)
@@ -936,10 +945,10 @@ def elements_sheet():
             cap_through(v, xb, xh, 1, seal, r_hole)
         v.line((-8, 0), (xh + DL + 20, 0), 'axis')
         v.text((-10, FLANGE_R + 22), title, 4)
-        v.vdim(-FLANGE_R, FLANGE_R, xh + DL + 28, f'⌀{2 * FLANGE_R}', xh + DL, xh + DL, left=False, size=3)
+        v.vdim(-FLANGE_R, FLANGE_R, xh + DL + 28, f'⌀{fmt(2 * FLANGE_R)}', xh + DL, xh + DL, left=False, size=3)
         v.vdim(-45, 45, -8, '⌀90 (в отв. корпуса)', 0, 0, size=3)
         v.vdim(-39, 39, 6, '⌀78', size=3)
-        v.vdim(-SCREW_R, SCREW_R, xh + DL + 18, f'⌀{2 * SCREW_R}', None, None, left=False, size=3)
+        v.vdim(-SCREW_R, SCREW_R, xh + DL + 18, f'⌀{fmt(2 * SCREW_R)}', None, None, left=False, size=3)
         v.hdim(xb, xh, FLANGE_R + 8, str(xh), 45, FLANGE_R, size=3)
         v.hdim(xh, xh + DL, FLANGE_R + 14, str(DL), FLANGE_R, FLANGE_R, size=3)
         v.hdim(xb, xb + N_, -FLANGE_R - 8, str(N_), -39, -39, above=False, size=3)
@@ -947,8 +956,10 @@ def elements_sheet():
             v.vdim(-seal['D'] / 2, seal['D'] / 2, xb + N_ + 2, f'⌀{seal["D"]}', size=3)
             v.vdim(-r_hole, r_hole, xh + DL + 6, f'⌀{fmt(2 * r_hole)}', size=3)
         else:
-            v.hdim(xh - 4, xh + DL, -FLANGE_R - 8, '10', -39, -FLANGE_R, above=False, size=3)
-        v.text((-10, -FLANGE_R - 16), '4 отв. ⌀11 под М10', 3)
+            v.hdim(xh + DL - CAP['delta1'], xh + DL, -FLANGE_R - 8, str(CAP['delta1']), -39, -FLANGE_R, above=False,
+                   size=3)
+        v.text((-10, -FLANGE_R - 16), '4 отв. ⌀9 под М8; канавка 5×0,5', 3)
+        v.text((-10, -FLANGE_R - 21), 'у колеса под фланец — прокладки 1,5', 3)
 
     v = V(s, 440 - CAPA['spig'], 470)
     cap_A(v, 1, screws=False)
@@ -965,7 +976,7 @@ def elements_sheet():
     v.hdim(uC + DLA, CAPA['seal1'], RF_S + 14, fmt(CAPA['seal1'] - uC - DLA), RF_S, CAPA['hub_D'] / 2, size=3)
     v.text((CAPA['spig'] - 10, -RF_S - 16), '4 отв. ⌀9 под М8; стакан, гайка — лист «Опоры червяка»', 3)
     cap_view(560, 470, SS, TD[1] / 2 + 1, '4. Крышка сквозная (колесо)')
-    cap_view(680, 470, None, 0, '5. Крышка глухая (обе)', blind=True)
+    cap_view(680, 470, None, 0, '5. Крышка глухая (колесо, червяк B)', blind=True)
 
     # 6. маслоотражатель
     v = V(s, 380, 290)
@@ -1178,7 +1189,7 @@ def node_sheet():
 
     # ---------- опора B
     w = V(s, 335, oy, k)
-    exs = [(XH_F - SCREW_L, SCREW_R - 5, XH_F, SCREW_R + 5)]
+    exs = screw_holes(XH_F)
     for my in (1, -1):
         w.hatch([[(XB_IN, BF['D'] / 2), (XH_F, BF['D'] / 2), (XH_F, 84), (XB_IN, 84)]], 45, 3, 1, my, ex_rects=exs,
                 outline=False)
@@ -1196,8 +1207,8 @@ def node_sheet():
     vd(BD[5] / 2, 89, '⌀45')
     vd(BF['D'] / 2 - 3, XB_IN - 5, '⌀84', XB_IN - 2)
     vd(RING['d1'] / 2, XF[7] + 3, '⌀37,5', XF[7])
-    vd(FLANGE_R, XH_F + DL + 26, f'⌀{2 * FLANGE_R}', XH_F + DL)
-    vd(SCREW_R, XH_F + DL + 18, f'⌀{2 * SCREW_R} (4 винта М10)', XH_F + DL + 8.5)
+    vd(FLANGE_R, XH_F + DL + 26, f'⌀{fmt(2 * FLANGE_R)}', XH_F + DL)
+    vd(SCREW_R, XH_F + DL + 18, f'⌀{fmt(2 * SCREW_R)} (4 винта М8)', XH_F + DL + 8.5)
     hd = lambda u0, u1, y, t, r0=None, r1=None, above=True: w.hdim(u0, u1, y, t, r0, r1, above, size=3)
     ytop = FLANGE_R + 6
     hd(XB_IN, XI_F, ytop, '6', 45, 45)
@@ -1247,6 +1258,9 @@ def node_sheet():
         (f'A: FrA = {fmt(round(R["bf"]["FrA"]))} Н, Fa = {fmt(round(R["bf"]["Fx"]))} Н, Pr = {fmt(round(R["bf"]["PA"]))} Н,', 3),
         (f'   Cr сум = 1,714·69,3 = {fmt(round(R["bf"]["Cs"] / 1e3, 1))} кН, L = {fmt(round(R["bf"]["LA"], -2))} ч > 16000', 3),
         (f'B: Pr = {fmt(round(R["bf"]["PB"]))} Н, L = {fmt(round(R["bf"]["LB"], -3))} ч ≫ 16000', 3),
+        ('Крышки (п. 8.2), D = 90: δ = 6, δ₁ = 1,2δ ≈ 7, δ₂ = 6,', 4),
+        ('винты М8 × 4 на ⌀106 (C ≈ d), Dф = 90 + 4,2·8 = 124;', 3),
+        ('канавка 5×0,5 на пояске; у вала колеса — прокладки 1,5.', 3),
         ('Корпус: слева привалочная плоскость 150 (было 140),', 4),
         ('расточка ⌀106 вместо ⌀90; справа без изменений.', 3),
     ]

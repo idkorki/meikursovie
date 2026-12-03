@@ -101,12 +101,19 @@ a_gap_r = 10
 R.update(Lg=Lg, a_gap=a_gap, a_gap_r=a_gap_r)
 
 # ---------------------------------------------------------------- длины участков
-# участок II (одинаков на обоих валах): K + B + δ + h + n, болт М10 с пружинной шайбой
-bolt = dict(d=10, S1=14, e1=15.3, k1=6)
-washer = dict(d=10.2, s=2.5)
-l_b = washer['s'] + bolt['k1']             # выступающая часть болта с шайбой, B
-K_, delta_, h_, n_ = 6, 6, 10, 6
-l2 = K_ + l_b + delta_ + h_ + n_
+# крышки подшипников (Дунаев, п. 8.2): D = 90 (63…95) → δ = 6, винты d = 8, z = 4; δ₁ = 1,2δ; δ₂ = (0,9…1)δ;
+# Dф = D + (4…4,4)d; C ≈ d
+cap = dict(D=90, delta=6, d=8, z=4, delta1=7, delta2=6, C=8)
+cap['D0'] = cap['D'] + 2 * cap['C']           # 106 — окружность винтов
+cap['Df_c'] = cap['D'] + 4.2 * cap['d']       # 123,6
+cap['Df'] = 124
+s_pr = 1.5                                    # набор прокладок под фланцем крышки (вал колеса, «враспор»)
+# участок II тихоходного вала: K + B + δ + s + h + n, винт М8 с пружинной шайбой
+bolt = dict(d=8, S1=12, k1=5.5)               # ГОСТ 7796-70
+washer = dict(d=8.2, s=2.0)                   # ГОСТ 6402-70
+l_b = washer['s'] + bolt['k1']             # выступающая часть винта с шайбой, B = 7,5
+K_, delta_, h_, n_ = 5.5, 6, 10, 6
+l2 = K_ + l_b + delta_ + s_pr + h_ + n_     # 36,5
 # тихоходный
 t_l1 = cpl_slow['M']
 t_l3 = brg_slow['B'] + a_gap_r
@@ -142,7 +149,7 @@ uH_A = 150                                    # привалочная плос�
 uS = uH_A + stk['delta2']                     # 160 — наружный торец фланца стакана
 uC = uS + shim_s                              # 161,5 — фланец крышки
 cap_A = dict(spig=uA2, plate=uA_thr - 0.5, seal0=166, seal1=176, hub_D=70, spig_d=66)
-uK = cap_A['seal1'] + K_                      # 182 — торец полумуфты
+uK = cap_A['seal1'] + 6                       # 182 — торец полумуфты
 b_l2 = uK - uA_thr                            # 18
 b_l3 = uA_thr - uA_sh                         # 59 = 46 (2 подшипника) + 13 (резьба)
 b_l4 = uA_sh - b1 / 2                         # 60
@@ -154,7 +161,7 @@ b_l6 = lk - b1 / 2                            # 53,5
 b_l7 = brg_float['B'] + ring['b'] + 2.6       # 27,5 (подшипник + канавка + 2,6 до торца)
 b_gap = 2.5                                   # зазор торец наружного кольца — крышка (≈ 0,01·l)
 b_l = [b_l1, b_l2, b_l3, b_l4, b_l5, b_l6, b_l7]
-R.update(bolt=bolt, washer=washer, l_b=l_b, K_=K_, delta_=delta_, h_=h_, n_=n_, l2=l2, t_l=t_l, b_l=b_l,
+R.update(cap=cap, s_pr=s_pr, bolt=bolt, washer=washer, l_b=l_b, K_=K_, delta_=delta_, h_=h_, n_=n_, l2=l2, t_l=t_l, b_l=b_l,
          key=key, sig_cm=sig_cm, l_work=l_work, l_work_r=l_work_r, l_key_c=l_key_c, l_key=l_key,
          l_hub_c=l_hub_c, l_hub=l_hub, d_hub=d_hub, a_r_fast=a_r_fast, lB=lB, b_fast=b_fast, lk_c=lk_c,
          lk=lk, u_wall=u_wall, uA1=uA1, uA2=uA2, uA=uA, uA_sh=uA_sh, uA_nut0=uA_nut0, l_thr=l_thr, uA_thr=uA_thr,
@@ -316,7 +323,7 @@ R.update(bf=dict(FrA=FrA, FrB=FrB, Fx=Fx, Cs=Cs, C0s=C0s, ctg=ctg, XA=XA_, YA=YA
 G.update(aw=aw, da1=da1, d1=d1, df1=df1, b1=b1, d2=d2, da2=da2, dam2=dam2, b2=b2,
          t_d=R['t_d'], t_l=t_l, b_d=R['b_d'], b_l=b_l, brg_slow=brg_slow, brg_fast=brg_fast,
          seal_slow=seal_slow, seal_fast=seal_fast, a=a_gap_r, l_hub=l_hub, d_hub=d_hub, key=key,
-         l_key=l_key, bolt=bolt, brg_float=brg_float, stk=stk, nut=nut, lockw=lockw, ring=ring, shim_s=shim_s,
+         l_key=l_key, bolt=bolt, cap=cap, s_pr=s_pr, brg_float=brg_float, stk=stk, nut=nut, lockw=lockw, ring=ring, shim_s=shim_s,
          l_thr=l_thr)
 
 if __name__ == '__main__':
