@@ -75,8 +75,9 @@ def lever_force(ax, xC, y, h, Fx):
     arrow(ax, xC, y + h, -16, 0, Fx, ha='right')
 
 
-def shaft(fig_name, a, b, Fk, Fr, Fx_name, Ft_name, d_name, r_draw, M, T, sections=(), show_M=True):
-    xF, xA, xC, xB = 0, a, a + b, a + 2 * b
+def shaft(fig_name, a, b, Fk, Fr, Fx_name, Ft_name, d_name, r_draw, M, T, sections=(), show_M=True, b2=None):
+    b2 = b if b2 is None else b2
+    xF, xA, xC, xB = 0, a, a + b, a + b + b2
     rows = 4 if show_M else 3
     fig, ax = plt.subplots(figsize=(8.4, 11.6 if show_M else 7.4))
     ax.set_xlim(-25, xB + 55)
@@ -92,7 +93,7 @@ def shaft(fig_name, a, b, Fk, Fr, Fx_name, Ft_name, d_name, r_draw, M, T, sectio
     ax.text(xB - 3, y - 13, 'B', fontsize=9)
     arrow(ax, xF, y + 14, 0, -13, 'Fк')
     gear_scheme(ax, xC, y, r_draw, Fx_name, Ft_name, d_name)
-    for x0, x1, t in ((xF, xA, f'a = {a} мм'), (xA, xC, f'b = {b} мм'), (xC, xB, f'b = {b} мм')):
+    for x0, x1, t in ((xF, xA, f'a = {a} мм'), (xA, xC, f'b = {b} мм'), (xC, xB, f'{"b" if b2 == b else "c"} = {b2} мм')):
         ax.text((x0 + x1) / 2 + (8 if x0 == xA else 0), y - 13, t, ha='center', fontsize=8)
     for x, t in sections:
         ax.plot([x, x], [y + 52, y + 62], color='#c02020', lw=2)
@@ -138,8 +139,8 @@ def slow():
 
 def fast():
     M = dict(MX1=R['MX1f'], MX2=R['MX2f'], MX3=R['MX3f'], MY=R['MYf'], kx=0.0006, ky=0.0006, kt=0.0004)
-    shaft('epure_fast.png', R['a_fast'], R['b_fast'], R['Fk2'], R['Fr'], 'Fx1', 'Ft1', 'dw1/2', 14, M,
-          R['T1'] * 1000)
+    shaft('epure_fast.png', R['a_fast'], round(R['lA_f']), R['Fk2'], R['Fr'], 'Fx1', 'Ft1', 'dw1/2', 14, M,
+          R['T1'] * 1000, b2=round(R['lB_f']))
 
 
 if __name__ == '__main__':

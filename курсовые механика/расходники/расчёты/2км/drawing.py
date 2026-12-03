@@ -44,11 +44,22 @@ XF0 = -(B1 / 2 + BL[3] + BL[2] + BL[1] + BL[0])
 XF = [XF0]
 for L in BL:
     XF.append(XF[-1] + L)
-XI_F = B1 / 2 + BL[3]                       # внутренний торец подшипника червяка, 98,5
-XO_F = XI_F + BF['T']                       # наружный торец, 124
-XH_F = XO_F + N_ + H_                       # привалочная плоскость корпуса, 140
+# опоры червяка (Дунаев, п. 7.7, рис. 7.44, б; 7.46; п. 8.1): слева (x < 0, со стороны муфты) — фиксирующая
+# опора A: два 1027308А в стакане; справа — плавающая опора B: 308 с зазором до глухой крышки.
+# u — расстояние от середины червяка вдоль оси (наружу)
+BFL, STK, NUT, LW, RING = G['brg_float'], G['stk'], R['nut'], R['lockw'], R['ring']
+uA1, uA2, uA, uA_sh = R['uA1'], R['uA2'], R['uA'], R['uA_sh']
+uA_n0, uA_thr, uS, uC, CAPA = R['uA_nut0'], R['uA_thr'], R['uS'], R['uC'], R['cap_A']
+XH_L = R['uH_A']                            # привалочная плоскость под фланец стакана, 150
+RA_S, RB_S, RF_S, RSC8 = STK['Da'] / 2, STK['d_burt'] / 2, STK['Df'] / 2, STK['Dscr'] / 2
+DLA = 6                                     # фланец крышки на стакане (Дунаев, табл. к рис. 8.2: D = 90 → δ = 6, М8)
+APEX_A2 = uA2 - R['a_r_fast']               # вершина конуса давления наружного подшипника
+APEX_A1 = 2 * uA - APEX_A2                  # и внутреннего (схема «X» внутри стакана)
+uB = R['uB']
+XI_F = R['uB1']                             # внутренний торец подшипника 308, 98,5
+XO_F = XI_F + BFL['B'] + R['b_gap']         # торец пояска глухой крышки, 124
+XH_F = XO_F + N_ + H_                       # привалочная плоскость корпуса справа, 140
 XB_IN = XI_F - 6                            # внутренняя стенка (торец бобышки), 92,5
-APEX_F = XO_F - R['a_r_fast']               # точка приложения реакции, ≈ 93
 # тихоходный вал: ось колеса x = 0, хвостовик слева
 TD, TL = G['t_d'], G['t_l']
 LH = G['l_hub']
@@ -87,11 +98,11 @@ def unit(v):
 class V:
     """Вид: локальные координаты (x вправо, y вверх) от точки (ox, oy) листа, отражения mx/my."""
 
-    def __init__(self, s, ox, oy):
-        self.s, self.ox, self.oy = s, ox, oy
+    def __init__(self, s, ox, oy, k=1.0):
+        self.s, self.ox, self.oy, self.k = s, ox, oy, k
 
     def P(self, p, mx=1, my=1):
-        return (self.ox + mx * p[0], self.oy + my * p[1])
+        return (self.ox + self.k * mx * p[0], self.oy + self.k * my * p[1])
 
     def L(self, pts, mx=1, my=1):
         return [self.P(p, mx, my) for p in pts]
@@ -102,7 +113,7 @@ class V:
 
     def circ_ex(self, c, mx=1, my=1):
         p = self.P((c[0], c[1]), mx, my)
-        return (p[0], p[1], c[2])
+        return (p[0], p[1], self.k * c[2])
 
     def line(self, p, q, kind='main', mx=1, my=1, ex_rects=(), ex_circles=()):
         self.s.line_cut(self.P(p, mx, my), self.P(q, mx, my), kind,
@@ -125,10 +136,10 @@ class V:
                 self.poly(r, 'main', mx, my, ex_circles=outline_ex)
 
     def circle(self, c, r, kind='main', mx=1, my=1):
-        self.s.circle(self.P(c, mx, my), r, kind)
+        self.s.circle(self.P(c, mx, my), self.k * r, kind)
 
     def arc(self, c, r, a0, a1, kind='main'):
-        self.s.arc(self.P(c), r, a0, a1, kind)
+        self.s.arc(self.P(c), self.k * r, a0, a1, kind)
 
     def dot(self, p, mx=1, my=1, r=0.7):
         x, y = self.P(p, mx, my)
@@ -136,18 +147,20 @@ class V:
 
     # размеры в локальных координатах
     def hdim(self, x0, x1, y, t, r0=None, r1=None, above=True, size=3.5):
-        self.s.hdim(self.ox + x0, self.ox + x1, self.oy + y, t, None if r0 is None else self.oy + r0,
-                    None if r1 is None else self.oy + r1, above, size)
+        k = self.k
+        self.s.hdim(self.ox + k * x0, self.ox + k * x1, self.oy + k * y, t, None if r0 is None else self.oy + k * r0,
+                    None if r1 is None else self.oy + k * r1, above, size)
 
     def vdim(self, y0, y1, x, t, r0=None, r1=None, left=True, size=3.5):
-        self.s.vdim(self.oy + y0, self.oy + y1, self.ox + x, t, None if r0 is None else self.ox + r0,
-                    None if r1 is None else self.ox + r1, left, size)
+        k = self.k
+        self.s.vdim(self.oy + k * y0, self.oy + k * y1, self.ox + k * x, t, None if r0 is None else self.ox + k * r0,
+                    None if r1 is None else self.ox + k * r1, left, size)
 
     def adim(self, p, q, t, off=0.0, size=3.5):
         self.s.adim(self.P(p), self.P(q), t, off, size)
 
     def angdim(self, c, r, a0, a1, t, size=3.5):
-        self.s.angdim(self.P(c), r, a0, a1, t, size)
+        self.s.angdim(self.P(c), self.k * r, a0, a1, t, size)
 
     def text(self, p, t, size=3.5, rot=0, ha='left', va='bottom'):
         self.s.text(self.P(p), t, size, rot, ha, va, 'text')
@@ -271,6 +284,118 @@ def cap_blind(v, xb, xh, mx):
         screw(v, xh, mx, my * SCREW_R)
 
 
+def stakan_pts():
+    go, gi = STK['groove_out'], STK['groove_in']
+    D2 = BF['D'] / 2
+    return [(XB_IN, RB_S), (XB_IN, RA_S), (XH_L - go['b'], RA_S), (XH_L - go['b'], RA_S - go['h']),
+            (XH_L, RA_S - go['h']), (XH_L, RF_S), (uS, RF_S), (uS, D2), (uA1 + gi['b'], D2),
+            (uA1 + gi['b'], D2 + gi['h']), (uA1, D2 + gi['h']), (uA1, RB_S)]
+
+
+def stakan(v, mx):
+    """Стакан фиксирующей опоры (рис. 8.1, а): бурт δ₁ у внутреннего торца, фланец δ₂, канавки по табл. 7.10."""
+    for my in (1, -1):
+        v.hatch([stakan_pts()], 135, 2.0, mx, my, ex_rects=[(XH_L, RSC8 - 4.5, uS, RSC8 + 4.5)])
+
+
+def shims(v, mx):
+    """Набор регулировочных прокладок под фланцем крышки (толщина < 2 мм — зачернить)."""
+    for my in (1, -1):
+        v.hatch([[(uS, BF['D'] / 2 - 0.5), (uC, BF['D'] / 2 - 0.5), (uC, RF_S), (uS, RF_S)]], 45, 0.35, mx, my,
+                ex_rects=[(uS, RSC8 - 4.5, uC, RSC8 + 4.5)])
+
+
+def cap_A_pts():
+    c = CAPA
+    sp, pl, s0, s1 = c['spig'], c['plate'], c['seal0'], c['seal1']
+    rh, rsp, rs, rhole = c['hub_D'] / 2, c['spig_d'] / 2, SF['D'] / 2, BD[1] / 2 + 2
+    return [(sp, rsp), (sp, BF['D'] / 2), (sp + 3, BF['D'] / 2), (sp + 3, BF['D'] / 2 - 0.5), (uC, BF['D'] / 2 - 0.5),
+            (uC, RF_S), (uC + DLA, RF_S), (uC + DLA, rh), (s1, rh), (s1, rs), (s0, rs), (s0, rhole), (pl, rhole),
+            (pl, rsp)]
+
+
+def cap_A(v, mx, screws=True):
+    """Сквозная крышка фиксирующей опоры: поясок поджимает наружное кольцо, манжета в ступице."""
+    c = CAPA
+    seal = [(c['seal0'], SF['d'] / 2), (c['seal1'], SF['d'] / 2), (c['seal1'], SF['D'] / 2), (c['seal0'], SF['D'] / 2)]
+    for my in (1, -1):
+        v.hatch([cap_A_pts()], 45, 2.0, mx, my, ex_rects=[(uC, RSC8 - 4.5, uC + DLA, RSC8 + 4.5)])
+        v.hatch([seal], 45, 1.2, mx, my)
+        v.s.hatch_rings([v.L(seal, mx, my)], 1.2, 135, outline=False)
+        if screws:
+            screw8(v, XH_L, uC + DLA, mx, my * RSC8)
+
+
+def screw8(v, xh, xhead, mx, y):
+    """Винт М8 (ГОСТ 7796-70) с пружинной шайбой 8 (ГОСТ 6402-70): крышка + прокладки + фланец стакана → корпус."""
+    v.rect(xhead, y - 7, xhead + 2, y + 7, 'main', mx)
+    v.rect(xhead + 2, y - 6.5, xhead + 7.5, y + 6.5, 'main', mx)
+    v.line((xhead + 2, y - 3.2), (xhead + 7.5, y - 3.2), 'thin', mx)
+    v.line((xhead + 2, y + 3.2), (xhead + 7.5, y + 3.2), 'thin', mx)
+    for sg in (-1, 1):
+        v.line((xh - 16, y + sg * 4), (xhead, y + sg * 4), 'main', mx)
+        v.line((xh - 15, y + sg * 3.3), (xh - 2, y + sg * 3.3), 'thin', mx)
+    v.line((xh - 16, y - 4), (xh - 16, y + 4), 'main', mx)
+    v.line((xh - 19, y), (xhead + 11, y), 'axis', mx)
+
+
+def nut_A(v, mx):
+    """Шайба стопорная Н.39 (ГОСТ 11872-89) и гайка шлицевая М39×1,5 (ГОСТ 11871-88) — без штриховки."""
+    x0 = uA_n0
+    for my in (1, -1):
+        v.rect(x0, LW['d1'] / 2, x0 + LW['s'], LW['D'] / 2, 'main', mx, my)
+        v.rect(x0 + LW['s'], 19.5, x0 + LW['s'] + NUT['H'], NUT['D'] / 2, 'main', mx, my)
+        v.line((x0 + LW['s'], NUT['D1'] / 2), (x0 + LW['s'] + NUT['H'], NUT['D1'] / 2), 'thin', mx, my)
+    v.rect(x0 + 0.2, LW['l'] / 2, x0 + LW['s'] - 0.2, LW['d1'] / 2, 'main', mx)      # внутренний ус в пазу вала
+    v.line((x0 + LW['s'], NUT['D'] / 2 - NUT['h']), (x0 + LW['s'] + NUT['H'], NUT['D'] / 2 - NUT['h']), 'thin', mx)
+
+
+def snap_ring(v, mx=1):
+    """Кольцо 40 ГОСТ 13942-86 в канавке за подшипником 308."""
+    x0 = XI_F + BFL['B']
+    for my in (1, -1):
+        v.line((x0, RING['d1'] / 2), (x0 + RING['b'], RING['d1'] / 2), 'main', mx, my)
+        v.line((x0 + RING['b'], RING['d1'] / 2), (x0 + RING['b'], BD[6] / 2), 'main', mx, my)
+        v.hatch([[(x0, RING['d1'] / 2), (x0 + RING['s'], RING['d1'] / 2), (x0 + RING['s'], RING['d1'] / 2 + 4.4),
+                  (x0, RING['d1'] / 2 + 4.4)]], 45, 0.35, mx, my)
+
+
+def worm_shaft(v):
+    """Вал-червяк без нарезки: I, II, резьба М39×1,5, III (2 подшипника), IV | VI, VII."""
+    shaft(v, XF[:3], BD[:2])
+    v.rect(-uA_thr, -19.5, -uA_n0, 19.5)
+    for sg in (-1, 1):
+        v.line((-uA_thr + 1, sg * 18.7), (-uA_n0, sg * 18.7), 'thin')
+    v.rect(-uA_n0, -BD[2] / 2, XF[3], BD[2] / 2)
+    v.rect(XF[3], -BD[3] / 2, XF[4], BD[3] / 2)
+    shaft(v, XF[5:], BD[5:])
+
+
+def unit_A(v):
+    """Фиксирующая опора A (слева): стакан, 2×1027308А по схеме «X», гайка, прокладки, сквозная крышка."""
+    alpha = tapered_bearing(v, uA, -1, BF, APEX_A2)
+    tapered_bearing(V(v.s, v.ox - 2 * uA * v.k, v.oy, v.k), uA, 1, BF, APEX_A2)
+    stakan(v, -1)
+    shims(v, -1)
+    nut_A(v, -1)
+    cap_A(v, -1)
+    return alpha
+
+
+def unit_B(v):
+    """Плавающая опора B (справа): 308, маслоотражатель, кольцо 40, глухая крышка с зазором."""
+    ball_bearing(v, XI_F, 1, BFL, XI_F + BFL['B'] / 2)
+    deflector(v, 1)
+    snap_ring(v, 1)
+    cap_blind(v, XO_F, XH_F, 1)
+
+
+def worm_units(v):
+    alpha = unit_A(v)
+    unit_B(v)
+    return alpha
+
+
 def deflector(v, mx):
     """Маслоотражательное кольцо на Ø45 между подшипником и червяком, выступает за стенку на 2 мм."""
     x0, x1 = XB_IN - 2, XI_F
@@ -365,15 +490,18 @@ def view_fast(s, ox, oy, mode):
     # корпус: основание (штриховка 45°), крышка (135°)
     th0 = degrees(atan2(-sqrt(RIN ** 2 - XB_IN ** 2), XB_IN))
     arc_boss = arcpts(wc, RIN, 0, th0, 20)             # от (RIN, AW) вниз до торца бобышки
-    base_up = [(XB_IN, BF['D'] / 2), (XH_F, BF['D'] / 2), (XH_F, AW - FL_T), (FL_X, AW - FL_T), (FL_X, AW)] + arc_boss
-    base_low = [(-XH_F, Y_BOT), (XH_F, Y_BOT), (XH_F, -BF['D'] / 2), (XB_IN, -BF['D'] / 2), (XB_IN, Y_BOSS),
+    base_up_r = [(XB_IN, BF['D'] / 2), (XH_F, BF['D'] / 2), (XH_F, AW - FL_T), (FL_X, AW - FL_T), (FL_X, AW)] + \
+        arc_boss
+    base_up_l = [(XB_IN, RA_S), (XH_L, RA_S), (XH_L, AW - FL_T), (FL_X, AW - FL_T), (FL_X, AW)] + arc_boss
+    base_low = [(-XH_L, Y_BOT), (XH_F, Y_BOT), (XH_F, -BF['D'] / 2), (XB_IN, -BF['D'] / 2), (XB_IN, Y_BOSS),
                 (RIN, Y_BOSS), (RIN, Y_BOT_IN), (-RIN, Y_BOT_IN), (-RIN, Y_BOSS), (-XB_IN, Y_BOSS),
-                (-XB_IN, -BF['D'] / 2), (-XH_F, -BF['D'] / 2)]
+                (-XB_IN, -RA_S), (-XH_L, -RA_S)]
     ex_bolt = [(BOLT_X - 6, AW - FL_T, BOLT_X + 6, AW + FL_T), (-BOLT_X - 6, AW - FL_T, -BOLT_X + 6, AW + FL_T)]
     ex_scr = screw_holes(XH_F)
-    for mx in (1, -1):
-        v.hatch([base_up], 45, 3, mx, ex_rects=ex_scr + ex_bolt)
-    v.hatch([base_low], 45, 3, ex_rects=ex_scr + [(-r[2], r[1], -r[0], r[3]) for r in ex_scr])
+    ex_scr8 = [(XH_L - 16, RSC8 - 4, XH_L, RSC8 + 4)]
+    v.hatch([base_up_r], 45, 3, 1, ex_rects=ex_scr + ex_bolt)
+    v.hatch([base_up_l], 45, 3, -1, ex_rects=ex_scr8 + ex_bolt)
+    v.hatch([base_low], 45, 3, ex_rects=ex_scr + [(-XH_L, -RSC8 - 4, -XH_L + 16, -RSC8 + 4)])
     # крышка корпуса с проушинами
     p_r1, p_r2 = (ROUT, AW + ROUT * K8), (ROUT * K8, AW + ROUT)
     lug_r, c_r = lug_pts(p_r1, p_r2, wc)
@@ -388,27 +516,21 @@ def view_fast(s, ox, oy, mode):
     for x in (BOLT_X, -BOLT_X):
         flange_bolt(v, x, AW + FL_T, AW - FL_T)
     # лапы и фундаментные болты (лапы за плоскостью разреза — видимый контур)
-    for mx in (1, -1):
-        v.rect(XH_F, Y_BOT, FOOT_X, Y_BOT + FOOT_T, 'main', mx)
+    for mx, xh in ((1, XH_F), (-1, XH_L)):
+        v.rect(xh, Y_BOT, FOOT_X, Y_BOT + FOOT_T, 'main', mx)
     for x, hk in ((FBOLT_X1, 1), (-FBOLT_X1, -1)):
         foundation_bolt(v, x, Y_BOT + FOOT_T, Y_BOT, False, 35, hk)
     ground(v, -FOOT_X - 25, FOOT_X + 25, Y_BOT)
     # вал-червяк
-    shaft(v, XF[:5], BD[:4])
-    shaft(v, XF[5:], BD[5:])
+    worm_shaft(v)
     h = B1 / 2
     c = RA1 - RF1
     v.poly([(-h, -RF1), (-h + c, -RA1), (h - c, -RA1), (h, -RF1), (h, RF1), (h - c, RA1), (-h + c, RA1), (-h, RF1)])
     for sg in (-1, 1):
         v.line((-h, sg * RF1), (h, sg * RF1), 'thin')
         v.line((-h - 4, sg * RP1), (h + 4, sg * RP1), 'axis')
-    # подшипники, маслоотражатели, крышки
-    alpha_f = 0
-    for mx in (1, -1):
-        alpha_f = tapered_bearing(v, XI_F, mx, BF, APEX_F)
-        deflector(v, mx)
-    cap_through(v, XO_F, XH_F, -1, SF, BD[1] / 2 + 1)
-    cap_blind(v, XO_F, XH_F, 1)
+    # опоры: A — стакан с 2×1027308А, B — плавающий 308
+    alpha_f = worm_units(v)
     # колесо (вид): окружности, скрытые за червяком участки не показаны
     for r, kind in ((RAM, 'main'), (G['da2'] / 2, 'main'), (G['d2'] / 2, 'axis'), (G['d2'] / 2 - 1.2 * 6.3, 'main')):
         if AW - r < RA1:
@@ -444,14 +566,15 @@ def view_fast(s, ox, oy, mode):
             xm = (x0 + x1) / 2 if i != 4 else 22
             v.vdim(-d / 2, d / 2, xm, f'⌀{fmt(d)}', size=3.5)
         v.vdim(-RF1, RF1, -14, f'⌀{fmt(G["df1"])}', size=3)
-        v.vdim(-BF['D'] / 2, BF['D'] / 2, -XI_F - 4, '⌀90', size=3)
+        v.vdim(-RA_S, RA_S, -XB_IN + 4, f'⌀{STK["Da"]}', size=3)
+        v.vdim(-BF['D'] / 2, BF['D'] / 2, XO_F - 1, '⌀90', size=3)
         xc = (XF[0] + XF[1]) / 2
         yd = Y_BOT - 60
-        for x0, x1, t in ((xc, -APEX_F, fmt(R['a_fast'])), (-APEX_F, 0, fmt(R['b_fast'])), (0, APEX_F, fmt(R['b_fast']))):
+        for x0, x1, t in ((xc, -uA, fmt(R['a_fast'])), (-uA, 0, fmt(R['lA_f'])), (0, uB, fmt(R['lB_f']))):
             v.hdim(x0, x1, yd, t, 0 if x0 != xc else -BD[0] / 2, 0)
         v.hdim(-h, h, -RA1 - 12, str(B1), -RA1, -RA1)
         v.vdim(0, AW, XH_F + DL + 30, f'aw = {AW}', 0, AW, left=False)
-        v.angdim((APEX_F, 0), 16, 90 - alpha_f, 90, f'{alpha_f:.0f}°', 3)
+        v.angdim((-APEX_A2, 0), 16, 90, 90 + alpha_f, f'{alpha_f:.0f}°', 3)
     else:
         build_dims_fast(v, alpha_f, c_r, xw)
     return v
@@ -464,10 +587,11 @@ def _on(c, r, ang):
 def build_dims_fast(v, alpha_f, c_r, xw):
     h = B1 / 2
     # корпус по ширине
-    for k, (x, t) in enumerate(((RIN, fmt(2 * RIN)), (XB_IN, fmt(2 * XB_IN)), (XH_F, fmt(2 * XH_F)),
-                                (FOOT_X, fmt(2 * FOOT_X)))):
-        v.hdim(-x, x, Y_BOT - 14 - 9 * k, t, Y_BOT_IN if k == 0 else (Y_BOSS if k == 1 else Y_BOT),
-               Y_BOT_IN if k == 0 else (Y_BOSS if k == 1 else Y_BOT), size=3)
+    for k, (x0, x1, ref) in enumerate(((-RIN, RIN, Y_BOT_IN), (-XB_IN, XB_IN, Y_BOSS), (-XH_L, XH_F, Y_BOT),
+                                       (-FOOT_X, FOOT_X, Y_BOT))):
+        v.hdim(x0, x1, Y_BOT - 14 - 9 * k, fmt(x1 - x0), ref, ref, size=3)
+    v.hdim(-XH_L, 0, Y_BOT - 70, fmt(XH_L) + ' (под стакан)', None, 0, size=3)
+    v.hdim(0, XH_F, Y_BOT - 70, fmt(XH_F), None, None, size=3)
     v.hdim(-FBOLT_X1, FBOLT_X1, Y_BOT - 50, fmt(2 * FBOLT_X1) + ' (фунд. болты)', Y_BOT - 35, Y_BOT - 35, size=3)
     v.hdim(-BOLT_X, BOLT_X, AW + FL_T + 22, fmt(2 * BOLT_X) + ' (болты М12)', AW + FL_T + 7.5, AW + FL_T + 7.5, size=3)
     v.hdim(-FL_X, FL_X, AW + FL_T + 34, fmt(2 * FL_X) + ' фланец', AW + FL_T, AW + FL_T, size=3)
@@ -503,12 +627,18 @@ def build_dims_fast(v, alpha_f, c_r, xw):
     v.hdim(XH_F, XH_F + DL, 80, f'{DL}', FLANGE_R, FLANGE_R, size=3)
     v.vdim(-FLANGE_R, FLANGE_R, XH_F + DL + 12, f'⌀{2 * FLANGE_R}', XH_F + DL, XH_F + DL, left=False, size=3)
     v.vdim(-SCREW_R, SCREW_R, XH_F + DL + 22, f'⌀{2 * SCREW_R} (винты М10)', None, None, left=False, size=3)
-    v.angdim((APEX_F, 0), 24, 90 - alpha_f, 90, f'{alpha_f:.0f}°', 3)
-    v.leader((APEX_F, 0), (-20, -60), f'реакция опоры: {fmt(R["a_r_fast"])} от наружного торца', 3)
+    v.angdim((-APEX_A2, 0), 24, 90, 90 + alpha_f, f'{alpha_f:.0f}°', 3)
+    v.leader((-uA, 0), (-215, 40), f'реакция A: середина комплекта, {fmt(uA)} от середины червяка', 3)
+    v.leader((uB, 0), (150, 73), f'реакция B: середина 308, {fmt(uB)} от середины червяка', 3)
     v.leader((XB_IN + 2, 40), (150, 99), 'маслоотражатель', 3)
-    v.leader((115, 42), (150, 112), f'подшипник {BF["name"]}', 3)
-    v.leader((-XH_F - 3, 25), (-215, 110), f'манжета {SF["d"]}×{SF["D"]}×{SF["h"]}', 3)
-    v.leader((-XH_F - DL - 5, SCREW_R + 4), (-230, 125), 'винт М10 с пружинной шайбой', 3)
+    v.leader((115, 42), (150, 112), f'подшипник {BFL["name"]} — плавающая опора B', 3)
+    v.leader((-(uA + 12), 42), (-215, 95), f'2 × {BF["name"]} — фиксирующая опора A', 3)
+    v.leader((-(XB_IN + 5), 50), (-235, 150), 'стакан СЧ15 (⌀106 H7/k6), лист «Опоры червяка»', 3)
+    v.leader((-(uS + 0.7), 60), (-235, 165), f'прокладки {fmt(R["shim_s"])} мм', 3)
+    v.leader((-(CAPA['seal0'] + 5), 25), (-215, 110), f'манжета {SF["d"]}×{SF["D"]}×{SF["h"]}', 3)
+    v.leader((-(uA_n0 + 7), 25), (-230, 80), f'гайка {NUT["name"]} + шайба стопорная', 3)
+    v.leader((-(uC + DLA + 5), RSC8 + 4), (-230, 125), 'винт М8 (4 шт.) через крышку и стакан', 3)
+    v.leader((XH_F + DL + 5, SCREW_R + 4), (150, 125), 'винт М10 с пружинной шайбой', 3)
     v.leader((BOLT_X, AW + FL_T + 4), (BOLT_X + 25, AW + 60), 'болт М12 + гайка + шайба', 3)
     v.leader((c_r[0], c_r[1] + 8), (c_r[0] + 25, c_r[1] + 30), 'проушина, отв. ⌀16', 3)
     v.leader((FBOLT_X1, Y_BOT - 20), (FOOT_X + 10, Y_BOT - 45), 'фундаментный болт М16', 3)
@@ -783,8 +913,8 @@ def elements_sheet():
         return xs
 
     shaft_draw(35, 470, BD, BL, '1. Вал-червяк',
-               ['I — полумуфта «Гурифлекс»; II — манжета 36×58×10; III, VII — 1027308А;',
-                'IV, VI — Ø45 (маслоотражатели у подшипников); V — червяк da1 = 75,6, df1 = 47,88, m = 6,3, z1 = 2'],
+               ['I — полумуфта «Гурифлекс»; II — манжета 36×58×10; III — 2×1027308А (46) + резьба М39×1,5 (13);',
+                'IV, VI — ⌀45; V — червяк da1 = 75,6, df1 = 47,88; VII — 308 + канавка кольца 40 (⌀37,5×1,9)'],
                worm=True)
     xs = shaft_draw(35, 330, TD, TL, '2. Тихоходный вал',
                     ['I — полумуфта (M = 46,5); II — манжета 45×65×10; III — 36210 + втулка 10;',
@@ -820,7 +950,20 @@ def elements_sheet():
             v.hdim(xh - 4, xh + DL, -FLANGE_R - 8, '10', -39, -FLANGE_R, above=False, size=3)
         v.text((-10, -FLANGE_R - 16), '4 отв. ⌀11 под М10', 3)
 
-    cap_view(440, 470, SF, BD[1] / 2 + 1, '3. Крышка сквозная (червяк)')
+    v = V(s, 440 - CAPA['spig'], 470)
+    cap_A(v, 1, screws=False)
+    v.line((CAPA['spig'] - 8, 0), (CAPA['seal1'] + 12, 0), 'axis')
+    v.text((CAPA['spig'] - 10, RF_S + 22), '3. Крышка сквозная (червяк)', 4)
+    v.vdim(-RF_S, RF_S, CAPA['seal1'] + 22, f'⌀{STK["Df"]}', uC + DLA, uC + DLA, left=False, size=3)
+    v.vdim(-RSC8, RSC8, CAPA['seal1'] + 14, f'⌀{STK["Dscr"]}', None, None, left=False, size=3)
+    v.vdim(-CAPA['hub_D'] / 2, CAPA['hub_D'] / 2, CAPA['seal1'] + 6, '⌀70', CAPA['seal1'], CAPA['seal1'], left=False, size=3)
+    v.vdim(-45, 45, CAPA['spig'] - 4, '⌀90 (в стакан)', CAPA['spig'], CAPA['spig'], size=3)
+    v.vdim(-CAPA['spig_d'] / 2, CAPA['spig_d'] / 2, CAPA['spig'] + 3, '⌀66', size=3)
+    v.vdim(-SF['D'] / 2, SF['D'] / 2, CAPA['seal0'] + 2, '⌀58', size=3)
+    v.hdim(CAPA['spig'], uC, RF_S + 8, fmt(uC - CAPA['spig']), 45, RF_S, size=3)
+    v.hdim(uC, uC + DLA, RF_S + 8, str(DLA), RF_S, RF_S, size=3)
+    v.hdim(uC + DLA, CAPA['seal1'], RF_S + 14, fmt(CAPA['seal1'] - uC - DLA), RF_S, CAPA['hub_D'] / 2, size=3)
+    v.text((CAPA['spig'] - 10, -RF_S - 16), '4 отв. ⌀9 под М8; стакан, гайка — лист «Опоры червяка»', 3)
     cap_view(560, 470, SS, TD[1] / 2 + 1, '4. Крышка сквозная (колесо)')
     cap_view(680, 470, None, 0, '5. Крышка глухая (обе)', blind=True)
 
@@ -832,7 +975,7 @@ def elements_sheet():
     v.vdim(-BD[3] / 2, BD[3] / 2, XB_IN - 6, '⌀45', XB_IN - 2, XB_IN - 2, size=3)
     v.vdim(-(BF['D'] / 2 - 3), BF['D'] / 2 - 3, XI_F + 6, '⌀84', XI_F, XI_F, left=False, size=3)
     v.hdim(XB_IN - 2, XI_F, 50, '8', 42, 42, size=3)
-    v.text((XB_IN - 14, -58), '2 шт.; канавки 2×1×2,2;', 3)
+    v.text((XB_IN - 14, -58), '1 шт. (опора B); канавки 2×1×2,2;', 3)
     v.text((XB_IN - 14, -63), 'выступ за стенку 2', 3)
 
     # 7. втулка
@@ -847,7 +990,7 @@ def elements_sheet():
 
     # 8–9. подшипники
     v = V(s, 600, 290)
-    v.text((-6, 58), f'8. Подш. {BF["name"]}', 4)
+    v.text((-6, 58), f'8. Подш. {BF["name"]} (2 шт.)', 4)
     a = tapered_bearing(v, 0, 1, BF, BF['T'] - R['a_r_fast'])
     v.line((-10, 0), (BF['T'] + 8, 0), 'axis')
     v.hdim(0, BF['T'], 52, f'T = {BF["T"]}', 45, 45, size=3)
@@ -955,12 +1098,177 @@ def elements_sheet():
     return s
 
 
+# ------------------------------------------------------------------ лист «Опоры червяка» (М 2:1)
+def node_sheet():
+    s = Sheet(841, 594, grid=True, color=PENCIL)
+    s.italic = True
+    s.dimcolor = DIMC
+    k = 2.0
+    s.text((20, 584), 'Опоры вала-червяка по Дунаеву (п. 7.7, рис. 7.44, б и 7.46; п. 8.1 — стаканы; п. 8.2 — крышки). '
+           'М 2:1, размеры в мм (натуральные)', 5.5)
+    s.text((20, 577), 'Слева — фиксирующая опора A (со стороны муфты): два 1027308А в стакане; справа — плавающая '
+           'опора B: 308 с осевым зазором 2,5 до крышки. Отсчёт u — от середины червяка.', 3.5)
+
+    # ---------- опора A
+    oy = 360
+    v = V(s, 560, oy, k)
+    # корпус (фрагмент) и вал
+    ex8 = [(XH_L - 16, RSC8 - 4, XH_L, RSC8 + 4)]
+    for my in (1, -1):
+        v.hatch([[(XB_IN, RA_S), (XH_L, RA_S), (XH_L, 84), (XB_IN, 84)]], 45, 3, -1, my, ex_rects=ex8, outline=False)
+        v.poly([(XB_IN, 84), (XB_IN, RA_S), (XH_L, RA_S), (XH_L, 84)], 'main', -1, my, closed=False)
+        v.line((XB_IN - 4, 84), (XH_L + 4, 84), 'thin', -1, my)
+    for u0, u1, r in ((86, uA_sh, BD[3] / 2), (uA_sh, uA_n0, BD[2] / 2), (uA_thr, R['uK'] + 8, BD[1] / 2)):
+        v.rect(-u1, -r, -u0, r)
+    v.rect(-uA_thr, -19.5, -uA_n0, 19.5)
+    for sg in (-1, 1):
+        v.line((-uA_thr + 1, sg * 18.7), (-uA_n0, sg * 18.7), 'thin')
+    v.line((-u0 if False else -86, -26), (-86, 26), 'thin')
+    alpha = unit_A(v)
+    v.line((-80, 0), (-(R['uK'] + 14), 0), 'axis')
+    v.angdim((-APEX_A2, 0), 22, 90, 90 + alpha, f'{alpha:.0f}°', 3)
+    v.dot((-uA, 0))
+    # диаметры
+    vd = lambda r, x, t, ref=None, left=True: v.vdim(-r, r, x, t, ref, ref, left, size=3)
+    vd(RB_S, -(XB_IN + 4), f'⌀{STK["d_burt"]}')
+    vd(BD[2] / 2, -(uA - 6), '⌀40 k6')
+    vd(BD[3] / 2, -(XB_IN - 2), '⌀45')
+    vd(BF['D'] / 2, -(uA2 - 4), '⌀90 H7')
+    vd(RA_S, -(XH_L - 12), '⌀106 H7/k6')
+    vd(NUT['D'] / 2, -(uA_n0 + 7), '⌀60')
+    vd(CAPA['spig_d'] / 2, -(CAPA['spig'] + 1.5), '⌀66', -(CAPA['spig']))
+    vd(SF['D'] / 2, -(CAPA['seal1'] - 2), '⌀58 H8')
+    vd(CAPA['hub_D'] / 2, -(CAPA['seal1'] + 6), '⌀70', -CAPA['seal1'])
+    vd(BD[1] / 2 + 2, -(CAPA['seal0'] - 1), '⌀40')
+    vd(RSC8, -(uC + DLA + 22), f'⌀{STK["Dscr"]} (4 винта М8)', -(uC + DLA + 7.5))
+    vd(RF_S, -(uC + DLA + 32), f'⌀{STK["Df"]}', -(uC + DLA))
+    vd(BD[1] / 2, -(R['uK'] + 3), '⌀36')
+    # длины — цепочка от внутренней стенки корпуса (сверху) и от середины червяка (снизу)
+    hd = lambda u0, u1, y, t, r0=None, r1=None, above=True: v.hdim(-u1, -u0, y, t, r1, r0, above, size=3)
+    ytop = RF_S + 6
+    hd(XB_IN, uA1, ytop, f'δ₁ = {STK["delta1"]}', RA_S, BF['D'] / 2)
+    hd(uA1, uA2, ytop, f'2T = {fmt(2 * BF["T"])}', BF['D'] / 2, BF['D'] / 2)
+    hd(XH_L, uS, ytop + 9, f'δ₂ = {STK["delta2"]}', RF_S, RF_S)
+    hd(uS, uC, ytop + 17, f'{fmt(R["shim_s"])}', RF_S, RF_S)
+    hd(uC, uC + DLA, ytop + 9, f'{DLA}', RF_S, RF_S)
+    hd(XB_IN, XH_L, ytop + 9, fmt(XH_L - XB_IN), RA_S, RF_S)
+    hd(uC + DLA, CAPA['seal1'], CAPA['hub_D'] / 2 + 5, fmt(CAPA['seal1'] - uC - DLA), RF_S, CAPA['hub_D'] / 2)
+    hd(CAPA['seal0'], CAPA['seal1'], SF['D'] / 2 - 4, '10', None, None, above=False)
+    hd(CAPA['spig'], uC, 37, fmt(uC - CAPA['spig']), CAPA['spig_d'] / 2, CAPA['spig_d'] / 2, above=False)
+    ybot = -RF_S - 10
+    for j, (u, t) in enumerate(((XB_IN, 'стенка'), (uA_sh, 'заплечик'), (uA, 'реакция A'), (XH_L, 'торец корп.'),
+                                (uA_thr, 'конец резьбы'), (R['uK'], 'полумуфта'))):
+        v.hdim(-u, 0, ybot - 8 * j, f'{fmt(u)} — {t}', None, 0, size=2.8) if False else None
+        s.hdim(v.ox - k * u, v.ox - k * 80, v.oy + k * (ybot) - 8 * j, f'{fmt(u)} ({t})', v.oy - k * 20, None, size=2.8)
+    s.text((v.ox - k * 80 + 2, v.oy + k * ybot + 3), '← от середины червяка (u = 0 правее на 80)', 2.8)
+    hd(uA_n0, uA_thr, -26, 'М39×1,5 — 13', -19.5, -19.5, above=False)
+    # выноски
+    L = lambda p, q, t: v.leader(p, q, t, 3)
+    L((-(XB_IN + 20), RA_S - 3), (-(XB_IN + 10), 103), 'стакан, СЧ15 (Дунаев, рис. 8.1, а), δ = 8')
+    L((-(XH_L - 4), RA_S - 0.3), (-(XH_L - 4), 99.5), 'канавка 8×0,5 (табл. 7.10)')
+    L((-(uA1 + 2.5), BF['D'] / 2 + 0.3), (-(uA1 + 25), 92), 'канавка 5×0,5 перед буртом')
+    L((-(uS + 0.7), 66), (-(uS + 40), 96), f'прокладки регулировочные, набор {fmt(R["shim_s"])} мм')
+    L((-(uC + DLA + 5), RSC8 + 6), (-(uC + DLA + 40), 100), 'винт М8×40 ГОСТ 7796-70 + шайба 8 65Г ГОСТ 6402-70')
+    L((-(uA_n0 + 7), 27), (-(uA_n0 + 40), 52), 'гайка М39×1,5 ГОСТ 11871-88')
+    L((-(uA_n0 + 0.8), 30.5), (-(uA_n0 + 40), 44), 'шайба Н.39 ГОСТ 11872-89')
+    L((-(CAPA['seal0'] + 5), 24), (-(CAPA['seal1'] + 22), 36), 'манжета 1.1-36×58-2 ГОСТ 8752-79')
+    L((-(CAPA['spig'] + 3), 40), (-(CAPA['spig'] + 45), 64), 'крышка сквозная, СЧ15')
+    L((-(uA + 10), -38), (-(uA + 70), -60), f'подшипник {BF["name"]} ГОСТ 27365-87, 2 шт., схема «X»')
+    L((-(XB_IN + 3), -RB_S + 2), (-80, -50), 'бурт ⌀79: до da₁ зазор 1,7')
+
+    # ---------- опора B
+    w = V(s, 335, oy, k)
+    exs = [(XH_F - SCREW_L, SCREW_R - 5, XH_F, SCREW_R + 5)]
+    for my in (1, -1):
+        w.hatch([[(XB_IN, BF['D'] / 2), (XH_F, BF['D'] / 2), (XH_F, 84), (XB_IN, 84)]], 45, 3, 1, my, ex_rects=exs,
+                outline=False)
+        w.poly([(XB_IN, 84), (XB_IN, BF['D'] / 2), (XH_F, BF['D'] / 2), (XH_F, 84)], 'main', 1, my, closed=False)
+        w.line((XB_IN - 4, 84), (XH_F + 4, 84), 'thin', 1, my)
+    w.rect(86, -BD[5] / 2, XI_F, BD[5] / 2)
+    w.rect(XI_F, -BD[6] / 2, XF[7], BD[6] / 2)
+    w.line((86, -26), (86, 26), 'thin')
+    unit_B(w)
+    w.line((80, 0), (XH_F + DL + 14, 0), 'axis')
+    w.dot((uB, 0))
+    vd = lambda r, x, t, ref=None, left=True: w.vdim(-r, r, x, t, ref, ref, left, size=3)
+    vd(BF['D'] / 2, XO_F - 1, '⌀90 H7')
+    vd(BD[6] / 2, XI_F + 4, '⌀40 k6')
+    vd(BD[5] / 2, 89, '⌀45')
+    vd(BF['D'] / 2 - 3, XB_IN - 5, '⌀84', XB_IN - 2)
+    vd(RING['d1'] / 2, XF[7] + 3, '⌀37,5', XF[7])
+    vd(FLANGE_R, XH_F + DL + 26, f'⌀{2 * FLANGE_R}', XH_F + DL)
+    vd(SCREW_R, XH_F + DL + 18, f'⌀{2 * SCREW_R} (4 винта М10)', XH_F + DL + 8.5)
+    hd = lambda u0, u1, y, t, r0=None, r1=None, above=True: w.hdim(u0, u1, y, t, r0, r1, above, size=3)
+    ytop = FLANGE_R + 6
+    hd(XB_IN, XI_F, ytop, '6', 45, 45)
+    hd(XI_F, XI_F + BFL['B'], ytop, f'B = {BFL["B"]}', 45, 45)
+    hd(XI_F + BFL['B'], XO_F, ytop + 9, f'b = {fmt(R["b_gap"])}', 45, 45)
+    hd(XO_F, XH_F, ytop, fmt(XH_F - XO_F), 45, FLANGE_R)
+    hd(XH_F, XH_F + DL, ytop, f'{DL}', FLANGE_R, FLANGE_R)
+    hd(XB_IN, XH_F, ytop + 18, fmt(XH_F - XB_IN), 84, FLANGE_R)
+    hd(XI_F + BFL['B'], XI_F + BFL['B'] + RING['b'], -30, '1,9', -RING['d1'] / 2, -RING['d1'] / 2, above=False)
+    hd(XI_F, XF[7], -38, fmt(XF[7] - XI_F), -20, -20, above=False)
+    ybot = -FLANGE_R - 10
+    for j, (u, t) in enumerate(((XB_IN, 'стенка'), (XI_F, 'торец 308'), (uB, 'реакция B'), (XO_F, 'крышка'),
+                                (XF[7], 'торец вала'), (XH_F, 'торец корп.'))):
+        s.hdim(w.ox + k * 80, w.ox + k * u, w.oy + k * ybot - 8 * j, f'{fmt(u)} ({t})', None, w.oy - k * 20, size=2.8)
+    s.text((w.ox + k * 80 + 2, w.oy + k * ybot - 8 * 6 - 3), 'от середины червяка (u = 0 левее на 80) →', 2.8)
+    L = lambda p, q, t: w.leader(p, q, t, 3)
+    L((uB, 40), (uB + 20, 98), f'подшипник {BFL["name"]} ГОСТ 8338-75 (плавающий)')
+    L((XB_IN + 2, 36), (XB_IN - 10, 102), 'маслоотражатель')
+    L((XI_F + BFL['B'] + 1, 21), (XI_F + 30, 30), 'кольцо 40 ГОСТ 13942-86')
+    L((XO_F + 4, -30), (XO_F + 40, -56), 'крышка глухая (как у колеса), СЧ15')
+
+    # ---------- текст: что исправлено и характерные размеры
+    lines = [
+        ('Что было неверно:', 4),
+        ('• 1027308А (α ≈ 29°) стояли «враспор» прямо в корпусе;', 3),
+        ('  Дунаев, п. 7.7: «враспор» не ставят подшипники с α > 18°;', 3),
+        ('• у вала-червяка нет фиксирующей опоры в стакане.', 3),
+        ('Как исправлено (рис. 7.44, б; 7.46):', 4),
+        ('• A — фиксирующая (у муфты, с. 34): 2 × 1027308А', 3),
+        ('  в стакане, схема «X»; зазор — прокладками', 3),
+        ('  под фланцем крышки; кольца — гайкой М39×1,5;', 3),
+        ('• B — плавающая: 308, зазор b = 2,5 до крышки.', 3),
+        ('Стакан (п. 8.1, рис. 8.1, а), СЧ15:', 4),
+        (f'D = 90 → δ = 7…9 → δ = 8; Da = 90 + 2·8 = 106', 3),
+        (f'δ₂ ≈ 1,2δ = 9,6 → 10;  δ₁ ≈ δ₂ = 10', 3),
+        (f'винты d = 8, z = 4;  C ≈ d = 8; h = (1…1,2)d = 9', 3),
+        (f'Dф = Da + (4…4,4)d = 106 + 4,2·8 = 139,6 → 140', 3),
+        (f'окружность винтов Da + 2C = 122', 3),
+        ('бурт ⌀79 = da₁ + 2·1,7 (червяк проходит)', 3),
+        ('канавки по табл. 7.10: 8×0,5 (⌀106), 5×0,5 (⌀90)', 3),
+        ('Посадки (п. 8.1, гл. 6):', 4),
+        ('стакан в корпус ⌀106 H7/k6 (неподвижный);', 3),
+        ('наружные кольца ⌀90 H7; внутренние ⌀40 k6.', 3),
+        ('Крышки — СЧ15 (п. 8.2), поясок l ≈ b с канавкой.', 3),
+        ('Расчёт (записка):', 4),
+        (f'a = {R["a_fast"]}; пролёты {fmt(uA)} + {fmt(uB)} = {fmt(uA + uB)}', 3),
+        (f'A: FrA = {fmt(round(R["bf"]["FrA"]))} Н, Fa = {fmt(round(R["bf"]["Fx"]))} Н, Pr = {fmt(round(R["bf"]["PA"]))} Н,', 3),
+        (f'   Cr сум = 1,714·69,3 = {fmt(round(R["bf"]["Cs"] / 1e3, 1))} кН, L = {fmt(round(R["bf"]["LA"], -2))} ч > 16000', 3),
+        (f'B: Pr = {fmt(round(R["bf"]["PB"]))} Н, L = {fmt(round(R["bf"]["LB"], -3))} ч ≫ 16000', 3),
+        ('Корпус: слева привалочная плоскость 150 (было 140),', 4),
+        ('расточка ⌀106 вместо ⌀90; справа без изменений.', 3),
+    ]
+    heads = [i for i, (t, sz) in enumerate(lines) if sz == 4]
+    cols = [lines[:heads[2]], lines[heads[2]:heads[3]], lines[heads[3]:]]
+    for x0, col in zip((20, 300, 580), cols):
+        y = 150
+        for j, (t, sz) in enumerate(col):
+            if sz == 4 and j:
+                y -= 3
+            s.text((x0, y), t, sz)
+            y -= 7.2 if sz == 4 else 5.6
+    return s
+
 if __name__ == '__main__':
     fin = a1_sheet('final')
     fin.to_matplotlib(os.path.join(OUT, 'Эскиз_А1_чистовой.pdf'), os.path.join(OUT, 'Эскиз_А1_чистовой.png'), dpi=60)
     with PdfPages(os.path.join(OUT, 'Эскиз_А1_с_размерами.pdf')) as pdf:
         for k, pg in enumerate(build_pages(), 1):
             pg.to_matplotlib(pdf, os.path.join(OUT, f'Эскиз_А1_с_размерами_{k}.png'), dpi=60)
+    node_sheet().to_matplotlib(os.path.join(OUT, 'Эскиз_А1_опоры_червяка.pdf'),
+                               os.path.join(OUT, 'Эскиз_А1_опоры_червяка.png'), dpi=60)
     elements_sheet().to_matplotlib(os.path.join(OUT, 'Эскиз_А1_элементы.pdf'),
                                    os.path.join(OUT, 'Эскиз_А1_элементы.png'), dpi=60)
     print('drawing ok')

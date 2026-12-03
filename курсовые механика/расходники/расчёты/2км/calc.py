@@ -71,7 +71,28 @@ seal_fast = dict(d=36, D=58, h=10)
 brg_slow = dict(name='36210', d=50, D=90, B=20, r=1.1, Dw=12.7, Cr=43.2e3, C0r=27.0e3, alpha=12)
 brg_fast = dict(name='1027308А', d=40, D=90, T=25.5, B=23, c=17, r1=2.0, r2=1.5, Cr=69.3e3, C0r=54.0e3,
                 e=0.83, Y=0.72, Y0=0.4)
-R.update(seal_slow=seal_slow, seal_fast=seal_fast, brg_slow=brg_slow, brg_fast=brg_fast)
+# Червяк: α = 29° > 18° — «враспор» нельзя (Дунаев, п. 7.7). Схема 1б (рис. 7.44, б): фиксирующая опора A
+# (у выходного конца, Дунаев с. 34) — два 1027308А в стакане (рис. 7.46), плавающая B — радиальный 308.
+brg_float = dict(name='308', d=40, D=90, B=23, r=2.5, Dw=15.081, Cr=41.0e3, C0r=22.4e3)   # табл. 24.10
+# стакан (Дунаев, п. 8.1, рис. 8.1, а): СЧ15, D = 90 → δ = 7…9, винты d = 8, z = 4
+stk = dict(D=90, delta=8, d=8, z=4)
+stk['Da'] = stk['D'] + 2 * stk['delta']                 # 106
+stk['delta2'] = 10                                       # δ₂ ≈ 1,2δ = 9,6
+stk['delta1'] = 10                                       # бурт δ₁ ≈ δ₂
+stk['C'] = 8                                             # C ≈ d
+stk['h'] = 9                                             # h = (1…1,2)d
+stk['Dscr'] = stk['Da'] + 2 * stk['C']                   # 122 — окружность винтов
+stk['Df_c'] = stk['Da'] + 4.2 * stk['d']                 # 139,6
+stk['Df'] = 140
+stk['d_burt'] = 79                                       # отверстие бурта: da1 + 2·(1…2) (рис. 7.46)
+stk['groove_out'] = dict(b=8, h=0.5)                     # табл. 7.10, d св. 100
+stk['groove_in'] = dict(b=5, h=0.5)                      # табл. 7.10, d св. 50 до 100
+nut = dict(name='М39×1,5', D=60, D1=48, H=10, b=8, h=3)  # ГОСТ 11871-88, табл. 24.22
+lockw = dict(name='Н.39', d1=39.5, D=62, D1=48, l=36, b=5.8, h=5, s=1.6)   # ГОСТ 11872-89, табл. 24.23
+ring = dict(d=40, d1=37.5, b=1.9, s=1.7, F=39e3)         # кольцо 40 ГОСТ 13942-86, табл. 24.20
+shim_s = 1.5                                             # набор прокладок под фланцем крышки
+R.update(seal_slow=seal_slow, seal_fast=seal_fast, brg_slow=brg_slow, brg_fast=brg_fast, brg_float=brg_float,
+         stk=stk, nut=nut, lockw=lockw, ring=ring, shim_s=shim_s)
 
 # ---------------------------------------------------------------- зазор (Дунаев, п. 3.2, как у Коробова)
 Lg = aw + da1 / 2 + dam2 / 2
@@ -101,21 +122,43 @@ t_l4 = l_hub
 t_l5, t_l6, t_l7 = 5, 5, brg_slow['B']
 t_l = [t_l1, l2, t_l3, t_l4, t_l5, t_l6, t_l7]
 d_hub = 82                                   # наружный диаметр ступицы ≈ 1,55·d4
-# быстроходный
+# быстроходный — от середины червяка (u) наружу; стенка корпуса у бобышки u = lk − 6 = 92,5
 b_l1 = cpl_fast['l1']
-b_l3 = b_l7 = brg_fast['T']
-a_r_fast = 0.5 * (brg_fast['T'] + (brg_fast['d'] + brg_fast['D']) * brg_fast['e'] / 3)
-lB = 0.82 * d2                                # Дмитриева: lБ = (0,8…1,0)·d2
+lB = 0.82 * d2                                # Дмитриева: lБ = (0,8…1,0)·d2 (для схемы «враспор»)
 b_fast = 93
+a_r_fast = 0.5 * (brg_fast['T'] + (brg_fast['d'] + brg_fast['D']) * brg_fast['e'] / 3)
 lk_c = b_fast + (a_r_fast - brg_fast['T'])
-lk = 98.5
-b_l4 = b_l6 = lk - b1 / 2
+lk = 98.5                                     # середина червяка — торец подшипника (стенка + 6)
+u_wall = lk - 6                               # 92,5 — внутренняя стенка корпуса (бобышка)
+# фиксирующая опора A (слева, со стороны муфты)
+uA1 = u_wall + stk['delta1']                  # 102,5 — торец наружного кольца на бурте стакана
+uA2 = uA1 + 2 * brg_fast['T']                 # 153,5 — наружный торец второго подшипника
+uA = uA1 + brg_fast['T']                      # 128 — середина комплекта = точка реакции A
+uA_sh = uA1 + brg_fast['T'] - brg_fast['B']   # 105 — заплечик (торец внутр. кольца)
+uA_nut0 = uA2 - (brg_fast['T'] - brg_fast['B'])   # 151 — торец внутр. кольца наружного подшипника
+l_thr = 13                                    # резьба М39×1,5: шайба 1,6 + гайка 10 + сбег
+uA_thr = uA_nut0 + l_thr                      # 164
+uH_A = 150                                    # привалочная плоскость корпуса под фланец стакана
+uS = uH_A + stk['delta2']                     # 160 — наружный торец фланца стакана
+uC = uS + shim_s                              # 161,5 — фланец крышки
+cap_A = dict(spig=uA2, plate=uA_thr - 0.5, seal0=166, seal1=176, hub_D=70, spig_d=66)
+uK = cap_A['seal1'] + K_                      # 182 — торец полумуфты
+b_l2 = uK - uA_thr                            # 18
+b_l3 = uA_thr - uA_sh                         # 59 = 46 (2 подшипника) + 13 (резьба)
+b_l4 = uA_sh - b1 / 2                         # 60
 b_l5 = b1
-b_l = [b_l1, l2, b_l3, b_l4, b_l5, b_l6, b_l7]
+# плавающая опора B (справа): 308 у маслоотражателя, кольцо 40 ГОСТ 13942-86, зазор до крышки
+uB1 = lk                                      # 98,5
+uB = uB1 + brg_float['B'] / 2                 # 110 — точка реакции B
+b_l6 = lk - b1 / 2                            # 53,5
+b_l7 = brg_float['B'] + ring['b'] + 2.6       # 27,5 (подшипник + канавка + 2,6 до торца)
+b_gap = 2.5                                   # зазор торец наружного кольца — крышка (≈ 0,01·l)
+b_l = [b_l1, b_l2, b_l3, b_l4, b_l5, b_l6, b_l7]
 R.update(bolt=bolt, washer=washer, l_b=l_b, K_=K_, delta_=delta_, h_=h_, n_=n_, l2=l2, t_l=t_l, b_l=b_l,
          key=key, sig_cm=sig_cm, l_work=l_work, l_work_r=l_work_r, l_key_c=l_key_c, l_key=l_key,
          l_hub_c=l_hub_c, l_hub=l_hub, d_hub=d_hub, a_r_fast=a_r_fast, lB=lB, b_fast=b_fast, lk_c=lk_c,
-         lk=lk)
+         lk=lk, u_wall=u_wall, uA1=uA1, uA2=uA2, uA=uA, uA_sh=uA_sh, uA_nut0=uA_nut0, l_thr=l_thr, uA_thr=uA_thr,
+         uH_A=uH_A, uS=uS, uC=uC, cap_A=cap_A, uK=uK, uB1=uB1, uB=uB, b_gap=b_gap)
 
 # ---------------------------------------------------------------- расчётные плечи
 a_r_slow = 0.5 * (brg_slow['B'] + 0.5 * (brg_slow['d'] + brg_slow['D']) * tan(radians(brg_slow['alpha'])))
@@ -123,10 +166,11 @@ a_slow_c = t_l1 / 2 + l2 + a_r_slow
 span_slow = (t_l3 - brg_slow['B']) + t_l4 + t_l5 + t_l6 + 2 * (brg_slow['B'] - a_r_slow)
 a_slow, b_slow = 77, 48
 c_slow = 23                                   # от Fк до сечения III–III (≈ l1/2)
-a_fast_c = b_l1 / 2 + l2 + a_r_fast
-a_fast = 80
+a_fast_c = b_l1 / 2 + b_l2 + b_l3 + b_l4 + b1 / 2 - uA   # от середины полумуфты до середины комплекта A
+a_fast = 67
+lA_f, lB_f = uA, uB                           # пролёты: A — середина червяка 128, середина червяка — B 110
 R.update(a_r_slow=a_r_slow, a_slow_c=a_slow_c, span_slow=span_slow, a_slow=a_slow, b_slow=b_slow,
-         c_slow=c_slow, a_fast_c=a_fast_c, a_fast=a_fast)
+         c_slow=c_slow, a_fast_c=a_fast_c, a_fast=a_fast, lA_f=lA_f, lB_f=lB_f, L_f=lA_f + lB_f)
 
 # ---------------------------------------------------------------- тихоходный вал: реакции
 Fk3 = 125 * T3 ** (1 / 3)
@@ -195,15 +239,17 @@ R.update(fat=dict(sa=sa, sm=sm, ta=ta, tm=tm, NS=NS, NE=NE, Kd_c=Kd_c, Kd=Kd, sa
 
 # ---------------------------------------------------------------- быстроходный вал: реакции
 Fk2 = 125 * T1 ** (1 / 3)
-a, b = a_fast, b_fast
-XBf = (Fk2 * a - Fr * b + Fx1 * dw1 / 2) / (2 * b)
-XAf = (Fk2 * (a + 2 * b) + Fr * b + Fx1 * dw1 / 2) / (2 * b)
+a, l1_, l2_ = a_fast, lA_f, lB_f
+L_ = l1_ + l2_
+XBf = (Fk2 * a - Fr * l1_ + Fx1 * dw1 / 2) / L_
+XAf = (Fk2 * (a + L_) + Fr * l2_ + Fx1 * dw1 / 2) / L_
 chkXf = XAf - Fr - XBf - Fk2
-YAf = YBf = Ft1 * b / (2 * b)
+YAf = Ft1 * l2_ / L_
+YBf = Ft1 * l1_ / L_
 FrA1 = sqrt(XAf ** 2 + YAf ** 2)
 FrB1 = sqrt(XBf ** 2 + YBf ** 2)
 R.update(Fk2=Fk2, XA1=XAf, XB1=XBf, chkX1=chkXf, YA1=YAf, YB1=YBf, FrA1=FrA1, FrB1=FrB1,
-         MX1f=-XBf * b, MX2f=-Fk2 * a, MX3f=-Fk2 * (a + b) + XAf * b, MYf=YAf * b)
+         MX1f=-XBf * l2_, MX2f=-Fk2 * a, MX3f=-Fk2 * (a + l1_) + XAf * l1_, MYf=YAf * l1_)
 
 # ---------------------------------------------------------------- подшипники
 kB, kT, a1, a23 = 1.5, 1.0, 0.44, 0.7
@@ -243,37 +289,41 @@ assert Ctr < brg_slow['Cr'] and Lh / 2 < Lh_ < 2 * Lh and P <= 0.5 * brg_slow['C
 R.update(bs=dict(FrA=FrA, FrB=FrB, Fx=Fx, eA=eA, eB=eB, FeA=FeA, FeB=FeB, SA=SA, SB=SB, FaA=FaA, FaB=FaB,
                  XA=XA_, YA=YA_, XB=XB_, YB=YB_, PA=PA, PB=PB, P=P, Ctr=Ctr, L=Lh_))
 
-# быстроходный, 1027308А «враспор»
+# быстроходный: фиксирующая опора A — комплект 2×1027308А (как один двухрядный, Дунаев п. 7.1),
+# воспринимает FrA и всю осевую Fx; плавающая B — 308, только FrB
 e = brg_fast['e']
 FrA, FrB, Fx = kH * FrA1, kH * FrB1, kH * Fx1
-FeA, FeB = 0.83 * e * FrA, 0.83 * e * FrB
-SA = FeB + Fx - FeA
-assert SA > 0
-FaA, FaB = Fx + FeB, FeB
-SB = FeA - Fx - FeB
-XA_, YA_ = (0.4, brg_fast['Y']) if FaA / FrA > e else (1.0, 0.0)
-XB_, YB_ = (0.4, brg_fast['Y']) if FaB / FrB > e else (1.0, 0.0)
-PA = (XA_ * FrA + YA_ * FaA) * kB * kT
-PB = (XB_ * FrB + YB_ * FaB) * kB * kT
-P = max(PA, PB)
-Ctr = crtr(P, n1, 10 / 3)
-Lh_ = life(brg_fast['Cr'], P, n1, 10 / 3)
-assert Ctr < brg_fast['Cr'] and Lh / 2 < Lh_ < 2 * Lh and P <= 0.5 * brg_fast['Cr']
-R.update(bf=dict(FrA=FrA, FrB=FrB, Fx=Fx, FeA=FeA, FeB=FeB, SA=SA, SB=SB, FaA=FaA, FaB=FaB,
-                 XA=XA_, YA=YA_, XB=XB_, YB=YB_, PA=PA, PB=PB, P=P, Ctr=Ctr, L=Lh_),
+Cs = 2 ** (7 / 9) * brg_fast['Cr']
+C0s = 2 * brg_fast['C0r']
+ctg = 1.5 / e                                 # e = 1,5·tgα
+if Fx / FrA > e:
+    XA_, YA_ = 0.67, 0.67 * ctg
+else:
+    XA_, YA_ = 1.0, 0.45 * ctg
+PA = (XA_ * FrA + YA_ * Fx) * kB * kT
+CtrA = crtr(PA, n1, 10 / 3)
+LA = life(Cs, PA, n1, 10 / 3)
+assert CtrA < Cs and LA > Lh and PA <= 0.5 * Cs
+PB = FrB * kB * kT
+CtrB = crtr(PB, n1, 3)
+LB = life(brg_float['Cr'], PB, n1, 3)
+assert CtrB < brg_float['Cr'] and LB > Lh
+R.update(bf=dict(FrA=FrA, FrB=FrB, Fx=Fx, Cs=Cs, C0s=C0s, ctg=ctg, XA=XA_, YA=YA_, PA=PA, CtrA=CtrA, LA=LA,
+                 PB=PB, CtrB=CtrB, LB=LB, P=PA, L=LA),
          kB=kB, kT=kT, a1=a1, a23=a23)
 
 # ---------------------------------------------------------------- геометрия для чертежа
 G.update(aw=aw, da1=da1, d1=d1, df1=df1, b1=b1, d2=d2, da2=da2, dam2=dam2, b2=b2,
          t_d=R['t_d'], t_l=t_l, b_d=R['b_d'], b_l=b_l, brg_slow=brg_slow, brg_fast=brg_fast,
          seal_slow=seal_slow, seal_fast=seal_fast, a=a_gap_r, l_hub=l_hub, d_hub=d_hub, key=key,
-         l_key=l_key, bolt=bolt)
+         l_key=l_key, bolt=bolt, brg_float=brg_float, stk=stk, nut=nut, lockw=lockw, ring=ring, shim_s=shim_s,
+         l_thr=l_thr)
 
 if __name__ == '__main__':
     def p(k, v):
         print(f'{k:>10} = {v:.2f}' if isinstance(v, float) else f'{k:>10} = {v}')
     for k in ('mu3', 'mu9', 'kH', 'Tm_slow', 'a_gap', 'l2', 'l_work', 'a_r_fast', 'lB', 'lk_c',
-              'a_r_slow', 'a_slow_c', 'span_slow', 'a_fast_c', 'Fk3', 'XA3', 'XB3', 'chkX3', 'MX1', 'MX2',
+              'a_r_slow', 'a_slow_c', 'span_slow', 'a_fast_c', 'uA', 'uB', 'uK', 'Fk3', 'XA3', 'XB3', 'chkX3', 'MX1', 'MX2',
               'MX3', 'MY3', 'FrA3', 'FrB3', 'Fk2', 'XA1', 'XB1', 'chkX1', 'FrA1', 'FrB1'):
         p(k, R[k])
     for s_ in secs:
@@ -283,3 +333,4 @@ if __name__ == '__main__':
     print('fat', {k: round(v, 3) for k, v in R['fat'].items()})
     print('bs', {k: round(v, 2) for k, v in R['bs'].items()})
     print('bf', {k: round(v, 2) for k, v in R['bf'].items()})
+    print('b_l', b_l)
